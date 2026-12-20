@@ -2,6 +2,8 @@
 
 > Latest release: [5.5.0](#obtain-the-artifacts)
 
+> Branch scope: JPA and Hibernate compatibility only
+
 This is the base __JPA__ module of the [Holon Platform](https://holon-platform.com), which provides base support for the _Java Persistence API_.
 
 The module provides the `holon-jpa-bean-processors` artifact, which provides a set of Holon _bean property_ and _bean property set_ post processors to deal with JPA entity annotations, using it to configure bean properties at bean introspection time.
@@ -12,6 +14,12 @@ Just like any other platform module, this artifact is part of the [Holon Platfor
 
 See the [platform documentation](https://docs.holon-platform.com/current/reference) for further details.
 
+## JPA and Hibernate scope
+
+This module is provider-neutral and is focused on JPA metadata and entity-bean integration. It covers the JPA annotations and bean property processors that map Java types to JPA persistence metadata.
+
+Hibernate compatibility is limited to JPA provider interoperability. This branch does not add Spring MVC, Spring Security, Spring Web, messaging, scheduling, Actuator, Spring Data repositories, Hibernate-specific runtime APIs, or other application-framework features.
+
 ## Code structure
 
 See [Holon Platform code structure and conventions](https://github.com/holon-platform/platform/blob/master/CODING.md) to learn about the _"real Java API"_ philosophy with which the project codebase is developed and organized.
@@ -20,7 +28,7 @@ See [Holon Platform code structure and conventions](https://github.com/holon-pla
 
 ### System requirements
 
-The Holon Platform is built using __Java 8__, so you need a JRE/JDK version 8 or above to use the platform artifacts.
+The Holon JPA module supports __Java 25__. Use JDK 25 or a later compatible JDK to build and run this branch.
 
 ### Releases
 
