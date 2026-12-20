@@ -2,7 +2,7 @@
 
 **Reviewed:** 2026-12-20
 **Baseline:** `appmod/java-upgrade-20260330210004`
-**Target:** JPA 3.2 and Hibernate ORM 7.4, with Java 25
+**Target:** Spring Boot 4.2 JPA dependency compatibility and Hibernate ORM 8 assessment, with Java 25
 **Scope:** JPA and Hibernate compatibility for this repository only
 **Status:** Assessment and staged plan only; this document does not upgrade dependencies
 
@@ -14,7 +14,7 @@ This upgrade branch must cover JPA and Hibernate only. Spring Boot and Spring Fr
 
 The repository should support Java 25. The code and build must use JDK 25 or a compatible later JDK. Java 25 compatibility must be verified through compilation and tests, not inferred from a dependency version.
 
-Spring Boot 4.2.1 manages Hibernate ORM 7.4.18.Final and Jakarta Persistence 3.2.0. Hibernate ORM 8.0 requires Jakarta Persistence 4.0 and is not compatible with this JPA 3.2-only scope. Hibernate 8 must remain a separate migration.
+Spring Boot 4.2.1 manages Hibernate ORM 7.4.18.Final and Jakarta Persistence 3.2.0. Its 4.2 release notes do not describe a new JPA-specific feature; the relevant change for this branch is validating the Spring Data JPA 2026.1 and managed provider/API stack. Hibernate ORM 8.0.0.CR3, the latest 8.0 release candidate on the review date, requires Jakarta Persistence 4.0 and is not managed by Boot 4.2.1. Treat Hibernate 8 as a separate compatibility assessment, not as a supported Boot 4.2 provider combination.
 
 ## Current Holon JPA coverage
 
@@ -46,37 +46,42 @@ The existing `@Enumerated` processor maps enum values by name or ordinal. Jakart
 
 The implementation must remain provider-neutral. JPA 3.2 annotations and contracts are the boundary; Hibernate-specific mappings and APIs are not added here.
 
-## Hibernate ORM 7.4 scope
+## Spring Boot 4.2 and Spring Data JPA coverage
 
-Hibernate ORM 7.4 is the compatible Hibernate line for this branch while Jakarta Persistence remains at 3.2.
+Spring Boot 4.2 updates its Spring Data baseline to 2026.1.0. Boot 4.2.1's dependency management selects Hibernate ORM 7.4.18.Final and Jakarta Persistence 3.2.0; it does not select Hibernate ORM 8 or Jakarta Persistence 4.0.
 
-1. Retain Hibernate 7.4 through the Spring Boot dependency-management BOM rather than pinning Hibernate independently.
-2. Retain Jakarta Persistence 3.2 from the same compatible dependency-management stack.
-3. Check the resolved dependency tree for a single Jakarta Persistence API and the expected Hibernate ORM 7.4 line.
-4. Run JPA integration tests that bootstrap an `EntityManagerFactory`, process entity metadata, and exercise the existing processor behavior.
-5. Test identifier, column, enum, temporal, transient, entity, and table metadata against the Hibernate 7.4 provider.
-6. Do not add Hibernate `Session`, `StatelessSession`, `EntityAgent`, Criteria, graph, dialect, auditing, or schema-customization features unless they are specifically required through JPA contracts.
+For this module the coverage is dependency and consumer compatibility, not new Spring functionality:
 
-## Hibernate 8 exclusion
+1. Keep Boot's BOM as dependency management; do not add Boot auto-configuration or Spring Data repository features to this library.
+2. Verify the Spring Data JPA 2026.1 / Jakarta Persistence 3.2 dependencies resolve coherently for consuming applications.
+3. Use a consumer-level smoke test, where available, to confirm a Boot 4.2 application can bootstrap its JPA `EntityManagerFactory` and use this module's metadata processors.
+4. Confirm the effective provider is the BOM-managed Hibernate ORM 7.4 line and that only one Jakarta Persistence API version is present.
 
-Hibernate ORM 8.0 requires Jakarta Persistence 4.0 and changes JPA query, validation, lifecycle, graph, and provider APIs.
+## Hibernate ORM 8 coverage and compatibility boundary
 
-Hibernate 8 and JPA 4.0 are excluded from this branch. Add them only in a separate compatibility milestone after:
+Hibernate ORM 8.0 is a pre-GA release candidate on the review date. Its migration guide identifies Jakarta Persistence 4.0 as a requirement. The JPA 4.0 and Hibernate 8 changes relevant to compatibility assessment include:
 
-- Java 25 support is confirmed.
-- A compatible Spring Boot and Spring Data JPA line supports Jakarta Persistence 4.0.
-- Processor behavior and JPA API changes are assessed.
-- Hibernate 8 integration tests pass.
+| Change area | What changes | Relevance to Holon JPA |
+|---|---|---|
+| Jakarta Persistence baseline | JPA 4.0 replaces JPA 3.2 and changes public contracts | Compile processors against the new API and identify annotation/type compatibility changes before claiming support |
+| Validation lifecycle | Validation moves to distinct EntityManager and database lifecycle events; default groups now apply to `pre-insert`, `pre-update`, and `pre-upsert` | No current validation integration; document only if consumers rely on provider validation behavior |
+| Query and statement API | Query operations are separated into selections and mutations; named mutation queries use `@NamedStatement` / `@NamedNativeStatement` | No query API in this module; no implementation work unless a future JPA-facing API is added |
+| Stateless processing | JPA adds `EntityAgent`; Hibernate `StatelessSession` implements it and changes `insert()` / `fetch()` signatures | No session or persistence-runtime API here; validate only if a future module exposes these contracts |
+| Timeout APIs | JPA exposes its `Timeout` type and Hibernate aligns timeout API signatures | No direct impact on current bean processors |
+| Mapping and bootstrap | Package/module descriptors and scanner inventories have explicit registration and validation rules | Relevant only if the library later adds provider bootstrap or mapping scanning; neither is current scope |
+| Hibernate API removals/revisions | Deprecated `org.hibernate.transform` and `Session.replicate()` are removed; procedure, filter, and other provider APIs change | No direct impact: the module currently has no Hibernate-specific API dependency |
+
+Hibernate 8 and JPA 4.0 are therefore included in the upgrade assessment but are not part of the Boot 4.2-supported target. Revisit implementation support after Hibernate 8 reaches a final release and a compatible Boot/Spring Data JPA dependency-management line is available. Until then, keep production compatibility on the Boot 4.2-managed JPA 3.2 / Hibernate 7.4 stack.
 
 ## Recommended upgrade plan
 
 1. **Set Java 25.** Reconcile the inherited Maven parent compiler/release settings and validate compilation and tests on JDK 25.
-2. **Align JPA 3.2 dependency management.** Use the compatible Spring Boot 4.2 dependency-management BOM and retain its managed Jakarta Persistence 3.2.0 and Hibernate ORM 7.4 versions.
+2. **Align the Boot 4.2 JPA stack.** Use the Spring Boot 4.2 dependency-management BOM and retain its managed Spring Data 2026.1, Jakarta Persistence 3.2.0, and Hibernate ORM 7.4 versions.
 3. **Resolve the enum gap.** Implement `@EnumeratedValue` support if it is part of the Holon JPA processor contract; otherwise document that custom enum conversion remains the application's responsibility.
 4. **Add focused JPA tests.** Cover entity/table metadata, identifiers, columns, enums, temporal values, transient fields, and processor integration.
-5. **Add provider integration checks.** Bootstrap Hibernate 7.4 as the JPA provider and verify the processor metadata against a real `EntityManagerFactory`.
-6. **Verify dependency resolution.** Ensure there is one Jakarta Persistence API and no conflicting Hibernate ORM major or JPA API version.
-7. **Run release validation.** Run the full Maven build and module tests on JDK 25.
+5. **Validate Boot 4.2 consumption.** Where a consumer sample is available, bootstrap JPA through Boot 4.2 and verify the module's processors with the BOM-managed Hibernate 7.4 provider.
+6. **Assess Hibernate 8 separately.** Track JPA 4.0 API changes and the Hibernate 8 migration guide; do not override the Boot 4.2 BOM to force Hibernate 8 into the JPA 3.2 stack.
+7. **Verify dependencies and release.** Ensure the resolved JPA/provider versions are coherent, then run the full Maven build and module tests on JDK 25.
 
 ## Compatibility matrix
 
@@ -85,12 +90,15 @@ Hibernate 8 and JPA 4.0 are excluded from this branch. Add them only in a separa
 | Java | 25 |
 | Jakarta Persistence | 3.2 |
 | Hibernate ORM | 7.4 |
-| Spring Boot dependency management | 4.2-compatible line; no Spring features added |
-| Hibernate ORM 8 / Jakarta Persistence 4 | Separate future milestone |
+| Spring Boot / Spring Data JPA | Boot 4.2 / Spring Data 2026.1 dependency compatibility only |
+| Hibernate ORM 8 / Jakarta Persistence 4 | Assessed, not supported by the Boot 4.2-managed stack; revisit after GA and compatible dependency management |
 
 ## References
 
 - [Jakarta Persistence 3.2](https://jakarta.ee/specifications/persistence/3.2/)
+- [Jakarta Persistence 4.0](https://jakarta.ee/specifications/persistence/4.0/)
+- [Spring Boot 4.2 release notes](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.2-Release-Notes)
+- [Spring Boot 4.2.1 dependency management](https://github.com/spring-projects/spring-boot/blob/v4.2.1/platform/spring-boot-dependencies/build.gradle)
 - [Hibernate ORM 7.4 What's New](https://docs.hibernate.org/orm/7.4/whats-new/whats-new.html)
-- [Hibernate ORM 8.0 What's New](https://docs.hibernate.org/orm/8.0/whats-new/whats-new.html)
-- [Hibernate ORM 8.0 migration guide](https://github.com/hibernate/hibernate-orm/blob/8.0.0.CR3/migration-guide.adoc)
+- [Hibernate ORM 8.0 migration guide](https://github.com/hibernate/hibernate-orm/blob/8.0/migration-guide.adoc)
+- [Hibernate ORM 8.0 release candidates](https://github.com/hibernate/hibernate-orm/releases)
